@@ -219,6 +219,33 @@
                 margin: 8px
             }
         }
+    
+        /* ===== Application : plein écran, encoche, menus ===== */
+        html, body { width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none }
+        body { position: fixed; inset: 0; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent }
+        .shell { min-height: 0 }
+        @media (max-width: 600px), (pointer: coarse) { .shell { border: 0; border-radius: 0; box-shadow: none } }
+        .hud { top: calc(12px + env(safe-area-inset-top)); left: calc(14px + env(safe-area-inset-left)); right: calc(14px + env(safe-area-inset-right)) }
+        .touches { bottom: calc(22px + env(safe-area-inset-bottom)) }
+        .touch { width: 88px; height: 72px }
+        .footer { display: none }
+        .overlay { justify-content: flex-start; overflow-y: auto; touch-action: pan-y;
+            padding: calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom)) }
+        .overlay > :first-child { margin-top: auto }
+        .overlay > :last-child { margin-bottom: auto }
+        .overlay > * { flex-shrink: 0 }
+        .title { font-size: clamp(36px, 10vw, 56px); margin: 10px 0 }
+        .mascot { line-height: 0; filter: none }
+        .desc { margin: 8px 0 }
+        .icon-btn { position: absolute; z-index: 2; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+            width: 44px; height: 44px; border-radius: 50%; border: 1px solid #8cecff88; background: #29376dcc; color: white; font-size: 18px }
+        .icon-btn[hidden] { display: none }
+        .skins { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; max-width: 340px }
+        .skin { border: 2px solid #615aa2; border-radius: 14px; background: #1b2050; color: white; padding: 6px 2px; font: 700 11px system-ui, sans-serif }
+        .skin canvas { width: 44px; height: 48px; margin: 0 auto 2px }
+        .skin[aria-pressed="true"] { border-color: var(--cyan); box-shadow: 0 0 14px #61edff88 }
+        .skin.locked canvas { opacity: .4 }
+        .small-btn { border: 1px solid #8cecff66; border-radius: 999px; background: #343b78; color: white; padding: 9px 18px; margin: 6px; font: 700 14px system-ui, sans-serif }
     </style>
 </head>
 
@@ -233,15 +260,23 @@
         </div>
         <div class="touches"><button class="touch" id="left" type="button" aria-label="Aller à gauche">◀</button><button
                 class="touch" id="right" type="button" aria-label="Aller à droite">▶</button></div>
+        <button class="icon-btn" id="pauseBtn" type="button" aria-label="Pause" hidden>II</button>
         <div class="overlay" id="menu">
             <div class="badge">UNE AVENTURE COSMIQUE</div>
             <h1 class="title">SKY BOUNCE<br><span>GALAXY</span></h1>
-            <div class="mascot" aria-hidden="true">👾</div>
+            <div class="mascot" aria-hidden="true"><canvas id="preview" width="96" height="112" style="width:72px;height:84px"></canvas></div>
             <p class="desc">Bondis de plateforme en plateforme, attrape les cristaux et évite les météorites !</p>
             <button class="primary" id="play" type="button">▶ JOUER</button>
-            📱 Installez Sky Bounce: Galaxy et jouez même sans connexion Internet ! 🚀
+            <p class="desc" id="wallet"></p>
+            <div class="skins" id="skins"></div>
+            <div><button class="small-btn" id="soundBtn" type="button"></button><button class="small-btn" id="vibeBtn" type="button"></button></div>
             <div class="tips">← → ou Q / D pour bouger<br>Sur téléphone : boutons tactiles<br>🌀 Jetpack • 🛡️ Bouclier
                 • 💎 Cristaux</div>
+        </div>
+        <div class="overlay" id="pause" hidden>
+            <h2 class="title">PAUSE</h2>
+            <button class="primary" id="resume" type="button">▶ REPRENDRE</button>
+            <button class="small-btn" id="quit" type="button">ACCUEIL</button>
         </div>
         <div class="overlay" id="over" hidden>
             <div class="badge">MISSION TERMINÉE</div>
@@ -258,14 +293,75 @@
         const CFG = { gravity: .38, jump: -11.6, springJump: -17.5, jetpackJump: -20.5, speed: 5.0, platformWidth: 82, platformGap: 69 };
         const canvas = document.getElementById('canvas'), ctx = canvas.getContext('2d'), shell = document.getElementById('shell');
         const $ = id => document.getElementById(id);
-        const W = 400, H = 700; // Coordonnées internes fixes, adaptables à tous les écrans
-        canvas.width = W; canvas.height = H;
+        const W = 400; let H = 700; // Largeur fixe, hauteur adaptée à l'écran
+
+        // ===== Vieux téléphones : roundRect n'existe pas avant iOS 16 =====
+        const roundPath = (c, x, y, w, h, r) => {
+            r = Math.min(r, w / 2, h / 2);
+            c.beginPath(); c.moveTo(x + r, y);
+            c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+            c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+        };
+
+        // ===== Sauvegarde =====
+        const load = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v) } catch (e) { return d } };
+        const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch (e) { } };
+
+        // ===== Personnages =====
+        const SKINS = [
+            { id: 'violet', name: 'Nova', price: 0, body: '#b977fa', feet: '#8c52df', visor: '#302357' },
+            { id: 'cyan', name: 'Comète', price: 25, body: '#4ad9ee', feet: '#239db5', visor: '#10364a' },
+            { id: 'pink', name: 'Pulsar', price: 75, body: '#ff77b7', feet: '#d14a8b', visor: '#4a1538', extra: 'antenna' },
+            { id: 'gold', name: 'Soleil', price: 200, body: '#ffd35a', feet: '#d99a22', visor: '#4a3208', extra: 'crown' }
+        ];
+        let wallet = Number(load('skyBounceWallet', 0)) || 0;
+        let owned = load('skyBounceOwned', ['violet']); if (!Array.isArray(owned)) owned = ['violet'];
+        let skin = SKINS.find(k => k.id === load('skyBounceSkin', 'violet') && owned.includes(k.id)) || SKINS[0];
+
+        // ===== Sons (générés par le code, aucun fichier) =====
+        let soundOn = load('skyBounceSound', true) !== false, vibeOn = load('skyBounceVibe', true) !== false, audio = null;
+        function unlockAudio() {
+            try {
+                const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+                if (!audio) audio = new AC();
+                if (audio.state !== 'running') audio.resume().catch(() => { });
+            } catch (e) { audio = null }
+        }
+        function tone(from, to, dur, type = 'sine', vol = .12, delay = 0) {
+            if (!soundOn || !audio) return;
+            const t = audio.currentTime + delay, o = audio.createOscillator(), g = audio.createGain();
+            o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + dur);
+            g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+            o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + dur);
+        }
+        const SFX = {
+            jump: () => tone(260, 520, .12, 'triangle'),
+            spring: () => tone(300, 1100, .25, 'square', .07),
+            gem: () => { tone(880, 900, .08); tone(1320, 1340, .12, 'sine', .12, .07) },
+            jetpack: () => tone(120, 900, .6, 'sawtooth', .07),
+            shield: () => { tone(440, 660, .15); tone(660, 990, .2, 'sine', .1, .1) },
+            crack: () => tone(200, 60, .15, 'sawtooth', .1),
+            boom: () => tone(150, 40, .35, 'square', .14),
+            over: () => { tone(400, 200, .25, 'triangle', .14); tone(260, 90, .45, 'triangle', .14, .2) },
+            unlock: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f * 1.01, .15, 'triangle', .12, i * .09))
+        };
+
+        // ===== Vibrations (plugin Haptics dans l'appli, navigator.vibrate sur le web) =====
+        const native = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+        function vibrate(style) {
+            if (!vibeOn) return;
+            try {
+                const h = native && window.Capacitor.Plugins && window.Capacitor.Plugins.Haptics;
+                if (h) h.impact({ style }).catch(() => { });
+                else if (navigator.vibrate) navigator.vibrate(style === 'HEAVY' ? 80 : style === 'MEDIUM' ? 35 : 15);
+            } catch (e) { }
+        }
         let state = 'menu', player, platforms = [], items = [], particles = [], stars = [], score = 0, best = 0, crystals = 0, highest = 0, last = 0, raf = 0, shield = 0, jetpack = 0, spawnCount = 0;
         const input = { left: false, right: false };
         try { best = Number(localStorage.getItem('skyBounceBest')) || 0 } catch (e) { } $('best').textContent = best;
         const rand = (a, b) => a + Math.random() * (b - a);
         const hit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-        for (let i = 0; i < 95; i++)stars.push({ x: rand(0, W), y: rand(0, H), r: rand(.5, 2), p: rand(0, 7) });
+        for (let i = 0; i < 110; i++)stars.push({ x: rand(0, W), y: rand(0, 900), r: rand(.5, 2), p: rand(0, 7) });
         function addPlatform(y, initial = false) {
             const type = initial ? 'normal' : (score > 260 && Math.random() < .16 ? 'moving' : score > 140 && Math.random() < .17 ? 'fragile' : 'normal');
             const x = rand(12, W - CFG.platformWidth - 12);
@@ -275,13 +371,14 @@
             if (!initial && score > 400 && Math.random() < .095) items.push({ x: rand(20, W - 55), y: y - 95, w: 32, h: 32, type: 'meteor', phase: 0, dir: Math.random() < .5 ? -1 : 1 });
         }
         function reset() {
+            unlockAudio(); resize(true);
             platforms = []; items = []; particles = []; score = 0; crystals = 0; shield = 0; jetpack = 0; spawnCount = 0; highest = H - 72; player = { x: W / 2 - 20, y: H - 155, w: 40, h: 43, vy: CFG.jump };
             platforms.push({ x: W / 2 - 41, y: H - 72, w: 82, h: 12, type: 'normal', dir: 1, spring: false });
             for (let y = H - 145; y > -100; y -= CFG.platformGap)addPlatform(y, true);
-            $('score').textContent = 0; $('gems').textContent = '💎 0'; $('status').textContent = ''; $('menu').hidden = true; $('over').hidden = true; state = 'playing'; input.left = input.right = false;
+            $('score').textContent = 0; $('gems').textContent = '💎 0'; $('status').textContent = ''; $('menu').hidden = true; $('over').hidden = true; state = 'playing'; input.left = input.right = false; $('pause').hidden = true; $('pauseBtn').hidden = false;
         }
         function burst(x, y, color, n = 10) { for (let i = 0; i < n; i++)particles.push({ x, y, vx: rand(-3, 3), vy: rand(-4, 1), life: rand(15, 35), color }); }
-        function end() { if (state !== 'playing') return; state = 'over'; if (score > best) { best = score; try { localStorage.setItem('skyBounceBest', best) } catch (e) { } } $('best').textContent = best; $('summary').textContent = `Altitude : ${score} points • ${crystals} cristaux collectés`; $('over').hidden = false; }
+        function end() { if (state !== 'playing') return; state = 'over'; $('pauseBtn').hidden = true; input.left = input.right = false; SFX.over(); vibrate('HEAVY'); save('skyBounceWallet', wallet); if (score > best) { best = score; try { localStorage.setItem('skyBounceBest', best) } catch (e) { } } $('best').textContent = best; $('summary').textContent = `Altitude : ${score} points • ${crystals} cristaux collectés`; $('over').hidden = false; }
         function update(dt) {
             if (state !== 'playing') return;
             const oldBottom = player.y + player.h;
@@ -293,7 +390,7 @@
                 for (const p of platforms) {
                     const feet = player.y + player.h;
                     if (oldBottom <= p.y + 5 && feet >= p.y && player.x + player.w > p.x + 4 && player.x < p.x + p.w - 4) {
-                        if (p.type === 'fragile') { p.broken = true; burst(p.x + p.w / 2, p.y, '#f9ad65', 12); } else { player.y = p.y - player.h; player.vy = p.spring ? CFG.springJump : CFG.jump; if (p.spring) burst(player.x + 20, p.y, '#77f6ff', 16); } break;
+                        if (p.type === 'fragile') { p.broken = true; SFX.crack(); vibrate('LIGHT'); burst(p.x + p.w / 2, p.y, '#f9ad65', 12); } else { player.y = p.y - player.h; player.vy = p.spring ? CFG.springJump : CFG.jump; if (p.spring) { SFX.spring(); vibrate('MEDIUM') } else SFX.jump(); if (p.spring) burst(player.x + 20, p.y, '#77f6ff', 16); } break;
                     }
                 }
             }
@@ -301,9 +398,9 @@
             for (const it of items) {
                 it.phase += .06 * dt; if (it.type === 'meteor') { it.x += (it.dir || 1) * 1.1 * dt; if (it.x < 0 || it.x > W - it.w) it.dir *= -1; }
                 if (hit(player, it)) {
-                    it.dead = true; if (it.type === 'gem') { crystals++; burst(it.x, it.y, '#8afff3'); $('gems').textContent = '💎 ' + crystals; }
-                    else if (it.type === 'shield') { shield = 650; burst(it.x, it.y, '#75cfff', 20); } else if (it.type === 'jetpack') { jetpack = 170; player.vy = CFG.jetpackJump; burst(it.x, it.y, '#f6b5ff', 22); }
-                    else if (it.type === 'meteor') { if (shield > 0) { shield = 0; burst(it.x, it.y, '#ffbb88', 25); } else { end(); return; } }
+                    it.dead = true; if (it.type === 'gem') { crystals++; wallet++; save('skyBounceWallet', wallet); SFX.gem(); vibrate('LIGHT'); burst(it.x, it.y, '#8afff3'); $('gems').textContent = '💎 ' + crystals; }
+                    else if (it.type === 'shield') { SFX.shield(); vibrate('MEDIUM'); shield = 650; burst(it.x, it.y, '#75cfff', 20); } else if (it.type === 'jetpack') { SFX.jetpack(); vibrate('MEDIUM'); jetpack = 170; player.vy = CFG.jetpackJump; burst(it.x, it.y, '#f6b5ff', 22); }
+                    else if (it.type === 'meteor') { if (shield > 0) { SFX.boom(); vibrate('HEAVY'); shield = 0; burst(it.x, it.y, '#ffbb88', 25); } else { end(); return; } }
                 }
             }
             items = items.filter(it => !it.dead && it.y < H + 70);
@@ -315,7 +412,16 @@
             for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += .12 * dt; p.life -= dt; } particles = particles.filter(p => p.life > 0);
             if (player.y > H + 30) end();
         }
-        function rounded(x, y, w, h, r, color) { ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); }
+        function rounded(x, y, w, h, r, color, c = ctx) { c.fillStyle = color; roundPath(c, x, y, w, h, r); c.fill(); }
+        function drawHero(c, k) {
+            c.shadowBlur = 18; c.shadowColor = k.body; rounded(2, 2, 36, 38, 15, k.body, c); c.shadowBlur = 0;
+            rounded(6, 10, 28, 16, 8, k.visor, c);
+            c.fillStyle = '#fff'; c.beginPath(); c.ellipse(14, 18, 5, 7, 0, 0, 7); c.ellipse(27, 18, 5, 7, 0, 0, 7); c.fill();
+            c.fillStyle = '#26204b'; c.beginPath(); c.arc(15, 19, 2, 0, 7); c.arc(28, 19, 2, 0, 7); c.fill();
+            rounded(0, 35, 12, 7, 4, k.feet, c); rounded(28, 35, 12, 7, 4, k.feet, c);
+            if (k.extra === 'antenna') { rounded(19, -8, 2, 11, 1, k.feet, c); c.fillStyle = '#7ceeff'; c.beginPath(); c.arc(20, -8, 4, 0, 7); c.fill(); }
+            if (k.extra === 'crown') { c.fillStyle = '#fff1a8'; c.beginPath(); c.moveTo(9, 4); c.lineTo(9, -8); c.lineTo(15, -2); c.lineTo(20, -11); c.lineTo(25, -2); c.lineTo(31, -8); c.lineTo(31, 4); c.closePath(); c.fill(); }
+        }
         function draw(t) {
             ctx.clearRect(0, 0, W, H); const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#100a35'); bg.addColorStop(1, '#080e27'); ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
             ctx.fillStyle = '#30225e'; ctx.beginPath(); ctx.arc(345, 140, 77, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#49377f'; ctx.beginPath(); ctx.arc(320, 120, 52, 0, Math.PI * 2); ctx.fill();
@@ -324,19 +430,75 @@
             for (const it of items) { ctx.save(); ctx.translate(it.x + it.w / 2, it.y + it.h / 2 + Math.sin(it.phase) * 3); ctx.shadowBlur = 15; ctx.shadowColor = it.type === 'gem' ? '#4ffff5' : '#f59fff'; if (it.type === 'gem') { ctx.fillStyle = '#6cfff1'; ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(10, 0); ctx.lineTo(0, 12); ctx.lineTo(-10, 0); ctx.closePath(); ctx.fill(); } else { ctx.font = it.type === 'meteor' ? '29px sans-serif' : '25px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(it.type === 'meteor' ? '☄️' : it.type === 'shield' ? '🛡️' : '🚀', 0, 0); } ctx.restore(); }
             if (player && state !== 'menu') {
                 ctx.save(); ctx.translate(player.x, player.y); if (shield > 0) { ctx.strokeStyle = '#75dfff'; ctx.lineWidth = 3; ctx.shadowColor = '#65dfff'; ctx.shadowBlur = 18; ctx.beginPath(); ctx.arc(20, 22, 31, 0, 7); ctx.stroke(); ctx.shadowBlur = 0; }
-                ctx.shadowBlur = 18; ctx.shadowColor = '#d177ff'; rounded(2, 2, 36, 38, 15, '#b977fa'); ctx.shadowBlur = 0; rounded(6, 10, 28, 16, 8, '#302357'); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(14, 18, 5, 7, 0, 0, 7); ctx.ellipse(27, 18, 5, 7, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#26204b'; ctx.beginPath(); ctx.arc(15, 19, 2, 0, 7); ctx.arc(28, 19, 2, 0, 7); ctx.fill(); rounded(0, 35, 12, 7, 4, '#8c52df'); rounded(28, 35, 12, 7, 4, '#8c52df'); if (jetpack > 0) { ctx.fillStyle = '#ffb655'; ctx.beginPath(); ctx.moveTo(12, 42); ctx.lineTo(20, 58 + Math.random() * 8); ctx.lineTo(28, 42); ctx.fill(); } ctx.restore();
+                drawHero(ctx, skin); if (jetpack > 0) { ctx.fillStyle = '#ffb655'; ctx.beginPath(); ctx.moveTo(12, 42); ctx.lineTo(20, 58 + Math.random() * 8); ctx.lineTo(28, 42); ctx.fill(); } ctx.restore();
             }
             for (const p of particles) { ctx.globalAlpha = Math.min(1, p.life / 20); ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, 4, 4); } ctx.globalAlpha = 1;
         }
-        function frame(time) { const dt = Math.min((time - last || 16.67) / 16.67, 2); last = time; update(dt); draw(time); raf = requestAnimationFrame(frame); } raf = requestAnimationFrame(frame);
-        $('play').addEventListener('click', reset); $('retry').addEventListener('click', reset); $('home').addEventListener('click', () => { state = 'menu'; $('over').hidden = true; $('menu').hidden = false; });
-        function key(e, down) { if (['ArrowLeft', 'ArrowRight', ' ', 'q', 'Q', 'd', 'D', 'a', 'A'].includes(e.key)) e.preventDefault(); if (['ArrowLeft', 'q', 'Q', 'a', 'A'].includes(e.key)) input.left = down; if (['ArrowRight', 'd', 'D'].includes(e.key)) input.right = down; }
-        document.addEventListener('keydown', e => key(e, true)); document.addEventListener('keyup', e => key(e, false)); window.addEventListener('blur', () => { input.left = input.right = false; });
+        function resize(force) {
+            // Pendant une partie, on garde la même hauteur de jeu
+            const vw = window.innerWidth, vh = window.innerHeight, phone = vw <= 600;
+            const boxH = phone ? vh : Math.min(vh, 900);
+            if (force || state === 'menu') H = Math.round(Math.max(600, Math.min(900, W * boxH / Math.min(vw, phone ? vw : 440))));
+            const k = Math.min(vw / W, boxH / H);
+            shell.style.width = Math.floor(W * k) + 'px'; shell.style.height = Math.floor(H * k) + 'px';
+            if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+        }
+        window.addEventListener('resize', () => resize(false)); resize(true);
+
+        function frame(time) {
+            const dt = Math.min((time - last || 16.67) / 16.67, 2); last = time;
+            if (state !== 'paused') { update(dt); draw(time); }
+            raf = requestAnimationFrame(frame);
+        } raf = requestAnimationFrame(frame);
+
+        function pause() {
+            if (state !== 'playing') return;
+            state = 'paused'; input.left = input.right = false;
+            $('pause').hidden = false; $('pauseBtn').hidden = true; save('skyBounceWallet', wallet);
+        }
+        function resumeGame() { if (state !== 'paused') return; unlockAudio(); state = 'playing'; $('pause').hidden = true; $('pauseBtn').hidden = false; }
+        function goHome() {
+            state = 'menu'; input.left = input.right = false;
+            $('over').hidden = true; $('pause').hidden = true; $('pauseBtn').hidden = true; $('menu').hidden = false;
+            resize(true); renderSkins();
+        }
+        document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+        function paintHero(el, k) { const c = el.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, el.width, el.height); c.setTransform(2, 0, 0, 2, 8, 24); drawHero(c, k); }
+        function renderSkins() {
+            $('wallet').textContent = '💎 ' + wallet + ' cristaux à dépenser';
+            const box = $('skins'); box.textContent = '';
+            for (const k of SKINS) {
+                const has = owned.includes(k.id), b = document.createElement('button'), c = document.createElement('canvas');
+                b.type = 'button'; b.className = 'skin' + (has ? '' : ' locked'); b.setAttribute('aria-pressed', k === skin);
+                c.width = 96; c.height = 112; paintHero(c, k);
+                b.append(c, document.createTextNode(has ? k.name : '💎 ' + k.price));
+                b.addEventListener('click', () => {
+                    unlockAudio();
+                    if (!has) {
+                        if (wallet < k.price) { $('wallet').textContent = 'Encore ' + (k.price - wallet) + ' cristaux pour ' + k.name; return; }
+                        wallet -= k.price; owned.push(k.id); save('skyBounceWallet', wallet); save('skyBounceOwned', owned); SFX.unlock(); vibrate('MEDIUM');
+                    }
+                    skin = k; save('skyBounceSkin', k.id); renderSkins();
+                });
+                box.append(b);
+            }
+            paintHero($('preview'), skin);
+        }
+        function labels() { $('soundBtn').textContent = soundOn ? '🔊 Sons : oui' : '🔇 Sons : non'; $('vibeBtn').textContent = vibeOn ? '📳 Vibrations : oui' : '📴 Vibrations : non'; }
+        $('soundBtn').addEventListener('click', () => { soundOn = !soundOn; save('skyBounceSound', soundOn); unlockAudio(); labels(); SFX.gem(); });
+        $('vibeBtn').addEventListener('click', () => { vibeOn = !vibeOn; save('skyBounceVibe', vibeOn); labels(); vibrate('MEDIUM'); });
+        $('pauseBtn').addEventListener('click', pause); $('resume').addEventListener('click', resumeGame); $('quit').addEventListener('click', goHome);
+        renderSkins(); labels();
+        $('play').addEventListener('click', reset); $('retry').addEventListener('click', reset); $('home').addEventListener('click', goHome);
+        function key(e, down) { if (down && (e.key === 'p' || e.key === 'P' || e.key === 'Escape')) { if (state === 'paused') resumeGame(); else pause(); } if (['ArrowLeft', 'ArrowRight', 'q', 'Q', 'd', 'D', 'a', 'A'].includes(e.key)) e.preventDefault(); if (['ArrowLeft', 'q', 'Q', 'a', 'A'].includes(e.key)) input.left = down; if (['ArrowRight', 'd', 'D'].includes(e.key)) input.right = down; }
+        document.addEventListener('keydown', e => key(e, true)); document.addEventListener('keyup', e => key(e, false)); window.addEventListener('blur', () => { input.left = input.right = false; pause(); });
+        document.addEventListener('contextmenu', e => e.preventDefault());
         function bind(id, dir) { const el = $(id); el.addEventListener('pointerdown', e => { e.preventDefault(); el.setPointerCapture(e.pointerId); input[dir] = true; }); for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(name, () => input[dir] = false); }
         bind('left', 'left'); bind('right', 'right');
     </script>
     <script>
-    if ("serviceWorker" in navigator) {
+    if ("serviceWorker" in navigator && !(window.Capacitor && window.Capacitor.isNativePlatform())) {
         window.addEventListener("load", () => {
             navigator.serviceWorker
                 .register("./sw.js")
