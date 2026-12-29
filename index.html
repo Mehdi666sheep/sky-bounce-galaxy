@@ -2,6 +2,10 @@
 <html lang="fr">
 
 <head>
+    <link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#100a35">
+<link rel="apple-touch-icon" href="./icon-192.png">
+    
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <title>Sky Bounce: Galaxy</title>
@@ -330,6 +334,15 @@
         function bind(id, dir) { const el = $(id); el.addEventListener('pointerdown', e => { e.preventDefault(); el.setPointerCapture(e.pointerId); input[dir] = true; }); for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(name, () => input[dir] = false); }
         bind('left', 'left'); bind('right', 'right');
     </script>
+    <script>
+    if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+            navigator.serviceWorker
+                .register("./sw.js")
+                .catch(console.warn);
+        });
+    }
+</script>
 </body>
 
 </html>
