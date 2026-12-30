@@ -355,7 +355,7 @@ const SKINS = [
         extra: 'crown'
     }
 ];
-        ];
+        
         let wallet = Number(load('skyBounceWallet', 0)) || 0;
         let owned = load('skyBounceOwned', ['violet']); if (!Array.isArray(owned)) owned = ['violet'];
         let skin = SKINS.find(k => k.id === load('skyBounceSkin', 'violet') && owned.includes(k.id)) || SKINS[0];
