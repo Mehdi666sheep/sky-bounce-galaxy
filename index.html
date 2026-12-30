@@ -308,12 +308,53 @@
         const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch (e) { } };
 
         // ===== Personnages =====
-        const SKINS = [
-            { id: 'violet', name: 'Nova', price: 0, body: '#b977fa', feet: '#8c52df', visor: '#302357' },
-            { id: 'cyan', name: 'Comète', price: 25, body: '#4ad9ee', feet: '#239db5', visor: '#10364a' },
-            { id: 'pink', name: 'Pulsar', price: 75, body: '#ff77b7', feet: '#d14a8b', visor: '#4a1538', extra: 'antenna' },
-            { id: 'gold', name: 'Soleil', price: 200, body: '#ffd35a', feet: '#d99a22', visor: '#4a3208', extra: 'crown' }
-            { id: 'silver', name: 'Poulathor', price: 500, body: 'silver', feet: '#d99a22', visor: '#4a3208', extra: 'crown' }
+        // ===== Personnages =====
+
+const SKINS = [
+    {
+        id: 'violet',
+        name: 'Nova',
+        price: 0,
+        body: '#b977fa',
+        feet: '#8c52df',
+        visor: '#302357'
+    },
+    {
+        id: 'cyan',
+        name: 'Comète',
+        price: 25,
+        body: '#4ad9ee',
+        feet: '#239db5',
+        visor: '#10364a'
+    },
+    {
+        id: 'pink',
+        name: 'Pulsar',
+        price: 75,
+        body: '#ff77b7',
+        feet: '#d14a8b',
+        visor: '#4a1538',
+        extra: 'antenna'
+    },
+    {
+        id: 'gold',
+        name: 'Soleil',
+        price: 200,
+        body: '#ffd35a',
+        feet: '#d99a22',
+        visor: '#4a3208',
+        extra: 'crown'
+    },
+    {
+        id: 'silver',
+        name: 'Poulathor',
+        price: 500,
+        body: 'silver',
+        feet: '#d99a22',
+        visor: '#4a3208',
+        extra: 'crown'
+    }
+];
         ];
         let wallet = Number(load('skyBounceWallet', 0)) || 0;
         let owned = load('skyBounceOwned', ['violet']); if (!Array.isArray(owned)) owned = ['violet'];
