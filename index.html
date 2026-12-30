@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 
 <head>
     <link rel="manifest" href="./manifest.webmanifest">
@@ -251,41 +251,41 @@
 
 <body>
     <div class="shell" id="shell">
-        <canvas id="canvas" aria-label="Jeu de plateforme spatial"></canvas>
+        <canvas id="canvas" aria-label="Space platform game"></canvas>
         <div class="hud">
             <div><small>ALTITUDE</small><strong id="score">0</strong>
                 <div class="powers" id="status"></div>
             </div>
-            <div class="right"><small>RECORD</small><strong id="best">0</strong><small id="gems">💎 0</small></div>
+            <div class="right"><small>BEST</small><strong id="best">0</strong><small id="gems">💎 0</small></div>
         </div>
-        <div class="touches"><button class="touch" id="left" type="button" aria-label="Aller à gauche">◀</button><button
-                class="touch" id="right" type="button" aria-label="Aller à droite">▶</button></div>
+        <div class="touches"><button class="touch" id="left" type="button" aria-label="Move left">◀</button><button
+                class="touch" id="right" type="button" aria-label="Move right">▶</button></div>
         <button class="icon-btn" id="pauseBtn" type="button" aria-label="Pause" hidden>II</button>
         <div class="overlay" id="menu">
-            <div class="badge">UNE AVENTURE COSMIQUE</div>
+            <div class="badge">A COSMIC ADVENTURE</div>
             <h1 class="title">SKY BOUNCE<br><span>GALAXY</span></h1>
             <div class="mascot" aria-hidden="true"><canvas id="preview" width="96" height="112" style="width:72px;height:84px"></canvas></div>
-            <p class="desc">Bondis de plateforme en plateforme, attrape les cristaux et évite les météorites !</p>
-            <button class="primary" id="play" type="button">▶ JOUER</button>
+            <p class="desc">Bounce from platform to platform, grab the crystals and dodge the meteors!</p>
+            <button class="primary" id="play" type="button">▶ PLAY</button>
             <p class="desc" id="wallet"></p>
             <div class="skins" id="skins"></div>
             <div><button class="small-btn" id="soundBtn" type="button"></button><button class="small-btn" id="vibeBtn" type="button"></button></div>
-            <div class="tips">← → ou Q / D pour bouger<br>Sur téléphone : boutons tactiles<br>🌀 Jetpack • 🛡️ Bouclier
-                • 💎 Cristaux</div>
+            <div class="tips">← → or A / D to move<br>On your phone: touch buttons<br>🌀 Jetpack • 🛡️ Shield
+                • 💎 Crystals</div>
         </div>
         <div class="overlay" id="pause" hidden>
             <h2 class="title">PAUSE</h2>
-            <button class="primary" id="resume" type="button">▶ REPRENDRE</button>
-            <button class="small-btn" id="quit" type="button">ACCUEIL</button>
+            <button class="primary" id="resume" type="button">▶ RESUME</button>
+            <button class="small-btn" id="quit" type="button">HOME</button>
         </div>
         <div class="overlay" id="over" hidden>
-            <div class="badge">MISSION TERMINÉE</div>
+            <div class="badge">MISSION COMPLETE</div>
             <h2 class="title">GAME<br><span>OVER</span></h2>
-            <p id="summary" class="desc"></p><button class="primary" id="retry" type="button">↻ REJOUER</button><button
+            <p id="summary" class="desc"></p><button class="primary" id="retry" type="button">↻ PLAY AGAIN</button><button
                 class="primary" id="home" type="button"
-                style="font-size:15px;padding:10px 25px;background:#343b78;color:white">ACCUEIL</button>
+                style="font-size:15px;padding:10px 25px;background:#343b78;color:white">HOME</button>
         </div>
-        <div class="footer">Sky Bounce: Galaxy • Jeu original galaxy</div>
+        <div class="footer">Sky Bounce: Galaxy • An original galaxy game</div>
     </div>
     <script>
         'use strict';
@@ -293,8 +293,8 @@
         const CFG = { gravity: .38, jump: -11.6, springJump: -17.5, jetpackJump: -20.5, speed: 5.0, platformWidth: 82, platformGap: 69 };
         // ===== Planètes : la gravité change avec l'altitude =====
         const PLANETS = [
-            { name: 'Terre', from: 0, gravity: .38 },
-            { name: 'Lune', from: 2000, gravity: .25 },
+            { name: 'Earth', from: 0, gravity: .38 },
+            { name: 'Moon', from: 2000, gravity: .25 },
             { name: 'Jupiter', from: 4000, gravity: .50 }
         ];
         const planet = () => PLANETS.filter(p => score >= p.from).pop();
@@ -328,7 +328,7 @@ const SKINS = [
     },
     {
         id: 'cyan',
-        name: 'Comète',
+        name: 'Comet',
         price: 25,
         body: '#4ad9ee',
         feet: '#239db5',
@@ -345,7 +345,7 @@ const SKINS = [
     },
     {
         id: 'gold',
-        name: 'Soleil',
+        name: 'Sun',
         price: 200,
         body: '#ffd35a',
         feet: '#d99a22',
@@ -427,7 +427,7 @@ const SKINS = [
             $('score').textContent = 0; $('gems').textContent = '💎 0'; $('status').textContent = ''; $('menu').hidden = true; $('over').hidden = true; state = 'playing'; input.left = input.right = false; $('pause').hidden = true; $('pauseBtn').hidden = false;
         }
         function burst(x, y, color, n = 10) { for (let i = 0; i < n; i++)particles.push({ x, y, vx: rand(-3, 3), vy: rand(-4, 1), life: rand(15, 35), color }); }
-        function end() { if (state !== 'playing') return; state = 'over'; $('pauseBtn').hidden = true; input.left = input.right = false; SFX.over(); vibrate('HEAVY'); save('skyBounceWallet', wallet); if (score > best) { best = score; try { localStorage.setItem('skyBounceBest', best) } catch (e) { } } $('best').textContent = best; $('summary').textContent = `Altitude : ${score} points • ${crystals} cristaux collectés`; $('over').hidden = false; }
+        function end() { if (state !== 'playing') return; state = 'over'; $('pauseBtn').hidden = true; input.left = input.right = false; SFX.over(); vibrate('HEAVY'); save('skyBounceWallet', wallet); if (score > best) { best = score; try { localStorage.setItem('skyBounceBest', best) } catch (e) { } } $('best').textContent = best; $('summary').textContent = `Altitude: ${score} points • ${crystals} crystals collected`; $('over').hidden = false; }
         function update(dt) {
             if (state !== 'playing') return;
             const oldBottom = player.y + player.h;
@@ -457,7 +457,7 @@ const SKINS = [
             if (shield > 0) shield = Math.max(0, shield - dt);
             if (player.y < H * .40 && player.vy < 0) { const shift = H * .40 - player.y; player.y += shift; for (const p of platforms) p.y += shift; for (const it of items) it.y += shift; score += Math.round(shift); $('score').textContent = score; }
             let top = Math.min(...platforms.map(p => p.y)); while (top > -90) { top -= rand(57, 75); addPlatform(top); }
-            $('status').textContent = '🪐 ' + planet().name + '  ' + (shield > 0 ? '🛡️ Bouclier  ' : '') + (jetpack > 0 ? '🚀 Jetpack' : '');
+            $('status').textContent = '🪐 ' + planet().name + '  ' + (shield > 0 ? '🛡️ Shield  ' : '') + (jetpack > 0 ? '🚀 Jetpack' : '');
             for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += .12 * dt; p.life -= dt; } particles = particles.filter(p => p.life > 0);
             if (player.y > H + 30) end();
         }
@@ -515,7 +515,7 @@ const SKINS = [
 
         function paintHero(el, k) { const c = el.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, el.width, el.height); c.setTransform(2, 0, 0, 2, 8, 24); drawHero(c, k); }
         function renderSkins() {
-            $('wallet').textContent = '💎 ' + wallet + ' cristaux à dépenser';
+            $('wallet').textContent = '💎 ' + wallet + ' crystals to spend';
             const box = $('skins'); box.textContent = '';
             for (const k of SKINS) {
                 const has = owned.includes(k.id), b = document.createElement('button'), c = document.createElement('canvas');
@@ -525,7 +525,7 @@ const SKINS = [
                 b.addEventListener('click', () => {
                     unlockAudio();
                     if (!has) {
-                        if (wallet < k.price) { $('wallet').textContent = 'Encore ' + (k.price - wallet) + ' cristaux pour ' + k.name; return; }
+                        if (wallet < k.price) { $('wallet').textContent = (k.price - wallet) + ' more crystals to unlock ' + k.name; return; }
                         wallet -= k.price; owned.push(k.id); save('skyBounceWallet', wallet); save('skyBounceOwned', owned); SFX.unlock(); vibrate('MEDIUM');
                     }
                     skin = k; save('skyBounceSkin', k.id); renderSkins();
@@ -534,7 +534,7 @@ const SKINS = [
             }
             paintHero($('preview'), skin);
         }
-        function labels() { $('soundBtn').textContent = soundOn ? '🔊 Sons : oui' : '🔇 Sons : non'; $('vibeBtn').textContent = vibeOn ? '📳 Vibrations : oui' : '📴 Vibrations : non'; }
+        function labels() { $('soundBtn').textContent = soundOn ? '🔊 Sound: on' : '🔇 Sound: off'; $('vibeBtn').textContent = vibeOn ? '📳 Vibration: on' : '📴 Vibration: off'; }
         $('soundBtn').addEventListener('click', () => { soundOn = !soundOn; save('skyBounceSound', soundOn); unlockAudio(); labels(); SFX.gem(); });
         $('vibeBtn').addEventListener('click', () => { vibeOn = !vibeOn; save('skyBounceVibe', vibeOn); labels(); vibrate('MEDIUM'); });
         $('pauseBtn').addEventListener('click', pause); $('resume').addEventListener('click', resumeGame); $('quit').addEventListener('click', goHome);
